@@ -16,12 +16,13 @@ __pycache__/
 .env
 .env.local
 
-# Data & Models (ignore large artifacts if needed, keep structure with .gitkeep)
-# Uncomment if model weights or datasets are too large for Git:
-# models/*
-# !models/.gitkeep
-# data/*
-# !data/.gitkeep
+# Large Data CSV files (keep directory structure with .gitkeep)
+data/*.csv
+!data/.gitkeep
+
+# Models
+models/*
+!models/.gitkeep
 
 # IDE / OS
 .vscode/
