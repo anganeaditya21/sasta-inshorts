@@ -18,6 +18,8 @@ __pycache__/
 
 # Large Data CSV files (keep directory structure with .gitkeep)
 data/*.csv
+data/*.db
+*.db
 !data/.gitkeep
 
 # Models
