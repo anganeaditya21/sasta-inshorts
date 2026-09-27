@@ -1,0 +1,5 @@
+Error Category,Count (out of 100),Percentage (%)
+Faithful & Fluent (No Major Error),55,55.0
+Key Information Omission,30,30.0
+Poor Fluency / Dangling Clause,9,9.0
+Hallucination / Fact Distortion,6,6.0
