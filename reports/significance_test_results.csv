@@ -1,0 +1,17 @@
+comparison,metric,delta_mean,ci_95_lower,ci_95_upper,p_value,significant_p_05
+BART Controlled vs Extractive,ROUGE-1,5.458,3.373,7.613,0.0,True
+BART Controlled vs Extractive,ROUGE-2,3.527,1.897,5.212,0.0,True
+BART Controlled vs Extractive,ROUGE-L,3.145,1.453,4.835,0.0002,True
+BART Controlled vs Extractive,BERTScore,2.639,1.89,3.4,0.0,True
+BART Controlled vs LSTM,ROUGE-1,21.909,20.014,23.842,0.0,True
+BART Controlled vs LSTM,ROUGE-2,10.009,8.432,11.626,0.0,True
+BART Controlled vs LSTM,ROUGE-L,12.228,10.568,13.979,0.0,True
+BART Controlled vs LSTM,BERTScore,14.234,13.414,15.051,0.0,True
+BART Controlled vs Lead-3,ROUGE-1,3.422,1.474,5.387,0.0002,True
+BART Controlled vs Lead-3,ROUGE-2,1.47,-0.121,3.162,0.0378,True
+BART Controlled vs Lead-3,ROUGE-L,1.939,0.343,3.601,0.007,True
+BART Controlled vs Lead-3,BERTScore,1.196,0.478,1.938,0.0003,True
+BART Beam vs BART Greedy,ROUGE-1,2.569,0.504,4.635,0.0072,True
+BART Beam vs BART Greedy,ROUGE-2,1.904,0.294,3.571,0.0091,True
+BART Beam vs BART Greedy,ROUGE-L,1.349,-0.311,2.99,0.0561,False
+BART Beam vs BART Greedy,BERTScore,0.418,-0.248,1.078,0.11,False

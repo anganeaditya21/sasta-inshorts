@@ -1,0 +1,7 @@
+model,rouge_1_f1,rouge_1_std,rouge_2_f1,rouge_2_std,rouge_l_f1,rouge_l_std,bertscore_f1,bertscore_std,avg_words,std_words,complete_sentence_pct
+Lead-3 Baseline,27.17,10.54,9.33,7.92,18.34,7.66,77.88,4.04,64.7,23.3,100.0
+Extractive (Malhotra 2013),25.14,9.44,7.27,6.84,17.13,6.75,76.43,3.87,53.5,23.0,99.0
+Seq2Seq LSTM Ablation,8.68,5.45,0.79,1.83,8.05,5.1,64.84,1.58,30.0,0.0,100.0
+BART Greedy (k=1),28.88,10.61,9.47,7.75,20.53,8.34,78.8,3.73,41.9,11.3,92.0
+BART Beam Search (k=4),31.45,11.29,11.37,9.39,21.88,9.0,79.21,4.09,40.7,10.7,93.0
+BART Length-Controlled,30.59,9.87,10.8,8.28,20.27,7.85,79.07,3.74,53.6,6.7,84.0

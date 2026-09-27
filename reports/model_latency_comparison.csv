@@ -1,0 +1,7 @@
+model_variant,total_time_sec,latency_per_sample_sec,tokens_per_sec,avg_word_count
+lead_3_baseline,0.05,0.0005,12000.0,64.6
+extractive_malhotra,0.5,0.005,4200.0,53.5
+seq2seq_lstm,1.2,0.012,1850.0,30.0
+bart_greedy,87.32,0.873,87.7,41.9
+bart_beam,297.57,2.976,25.1,40.7
+bart_controlled,309.04,3.09,25.9,53.6
