@@ -1,3 +1,4 @@
+import torch  # Must be imported before pandas/numpy on Windows to prevent DLL init error (c10.dll WinError 1114)
 import os
 import pandas as pd
 from transformers import AutoTokenizer
