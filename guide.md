@@ -24,7 +24,7 @@
 
 **Prerequisites (simple):** Know that data usually comes in a table (rows = articles, columns = fields like "article text", "summary"). Know what "missing values" and "duplicates" mean.
 
-**What to do:** Ask your agent to download the NewsSumm dataset (or your chosen alternative), load it into a Pandas table, and show: how many rows, which columns exist, how many missing values, how many duplicate articles, and the typical length (in words) of articles vs summaries. Ask it to plot these lengths as histograms. Then ask it to split the data into train/validation/test sets — critically, make sure **no article appears in more than one split** (ask it to explicitly verify this).
+**What to do:** Ask your agent to download the NewsSumm dataset, load it into a Pandas table, and show: how many rows, which columns exist, how many missing values, how many duplicate articles, and the typical length (in words) of articles vs summaries. Ask it to plot these lengths as histograms. Then ask it to split the data into train/validation/test sets — critically, make sure **no article appears in more than one split** (ask it to explicitly verify this).
 
 **Expected Output:**
 - A notebook cell showing dataset shape (e.g., "300,000 rows, 5 columns").
@@ -264,3 +264,6 @@ Combine these into one score per sentence, rank sentences, and add a redundancy 
 - See, A., Liu, P. J., & Manning, C. D. (2017). *Get To The Point: Summarization with Pointer-Generator Networks*. — Relevant related-work citation for the abstractive vs. extractive discussion in Phase 5-6 and for your report's related-work section.
 
 Cite these properly in your final report's Related Work section (Phase 16) — they give your baseline and model choices a grounded academic basis rather than looking like arbitrary tutorial picks.
+
+
+##.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
