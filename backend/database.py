@@ -33,9 +33,16 @@ def init_db():
         summary TEXT NOT NULL,
         model_used TEXT NOT NULL,
         word_count INTEGER,
+        region TEXT DEFAULT 'global',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
+
+    # Migration: add region column if table existed previously without it
+    try:
+        cursor.execute("ALTER TABLE articles ADD COLUMN region TEXT DEFAULT 'global';")
+    except sqlite3.OperationalError:
+        pass
 
     # 2. Custom on-the-fly summary cache
     cursor.execute("""
@@ -61,8 +68,8 @@ def insert_article(article_data: Dict[str, Any]) -> bool:
     try:
         cursor.execute("""
         INSERT OR REPLACE INTO articles 
-        (id, title, category, source, pub_date, link, article_text, summary, model_used, word_count)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, title, category, source, pub_date, link, article_text, summary, model_used, word_count, region)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             article_data["id"],
             article_data["title"],
@@ -73,30 +80,32 @@ def insert_article(article_data: Dict[str, Any]) -> bool:
             article_data["article_text"],
             article_data["summary"],
             article_data.get("model_used", "BART-Length-Controlled"),
-            article_data.get("word_count", len(article_data["summary"].split()))
+            article_data.get("word_count", len(article_data["summary"].split())),
+            article_data.get("region", "global")
         ))
         conn.commit()
         return True
     finally:
         conn.close()
 
-def get_all_articles(category: Optional[str] = None, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+def get_all_articles(category: Optional[str] = None, region: Optional[str] = None, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
     try:
+        conditions = []
+        params = []
         if category and category.lower() != "all":
-            cursor.execute("""
-            SELECT * FROM articles 
-            WHERE LOWER(category) = LOWER(?)
-            ORDER BY created_at DESC 
-            LIMIT ? OFFSET ?
-            """, (category, limit, offset))
-        else:
-            cursor.execute("""
-            SELECT * FROM articles 
-            ORDER BY created_at DESC 
-            LIMIT ? OFFSET ?
-            """, (limit, offset))
+            conditions.append("LOWER(category) = LOWER(?)")
+            params.append(category)
+        if region and region.lower() != "all":
+            conditions.append("LOWER(region) = LOWER(?)")
+            params.append(region)
+        
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        query = f"SELECT * FROM articles {where_clause} ORDER BY created_at DESC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+        
+        cursor.execute(query, tuple(params))
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
     finally:
@@ -112,11 +121,14 @@ def get_article_by_id(article_id: str) -> Optional[Dict[str, Any]]:
     finally:
         conn.close()
 
-def count_articles() -> int:
+def count_articles(region: Optional[str] = None) -> int:
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT COUNT(*) FROM articles")
+        if region and region.lower() != "all":
+            cursor.execute("SELECT COUNT(*) FROM articles WHERE LOWER(region) = LOWER(?)", (region,))
+        else:
+            cursor.execute("SELECT COUNT(*) FROM articles")
         return cursor.fetchone()[0]
     finally:
         conn.close()

@@ -8,6 +8,7 @@ const API_BASE = window.location.origin.includes('localhost') || window.location
 
 let allArticles = [];
 let currentCategory = 'all';
+let currentRegion = localStorage.getItem('news_region') || 'global';
 
 // Sample article for quick demonstration
 const SAMPLE_ARTICLE = `The United Nations Environment Programme released its comprehensive global climate assessment on Monday, outlining accelerated decarbonisation milestones for international energy grids. Representatives from over seventy signatory nations convened in Geneva to ratify framework guidelines regarding renewable infrastructure investments, industrial methane mitigation, and transparent carbon accounting standards. Technical working groups emphasized that immediate scaling of offshore wind, grid-scale battery storage, and advanced geothermal systems will be vital to maintaining temperature targets. Several sovereign wealth funds pledged additional capital facilities to subsidize clean energy transitions in developing economies.`;
@@ -23,6 +24,38 @@ async function initSystem() {
 }
 
 function setupEventListeners() {
+  // Region Slider Toggle
+  const regionToggle = document.getElementById('region-toggle');
+  const labelGlobal = document.getElementById('label-global');
+  const labelIndia = document.getElementById('label-india');
+
+  function updateRegionUI() {
+    if (currentRegion === 'india') {
+      labelGlobal?.classList.remove('active');
+      labelIndia?.classList.add('active');
+    } else {
+      labelIndia?.classList.remove('active');
+      labelGlobal?.classList.add('active');
+    }
+  }
+
+  if (regionToggle) {
+    regionToggle.checked = (currentRegion === 'india');
+    updateRegionUI();
+
+    regionToggle.addEventListener('change', async () => {
+      currentRegion = regionToggle.checked ? 'india' : 'global';
+      localStorage.setItem('news_region', currentRegion);
+      updateRegionUI();
+      showToast(`Switched to ${currentRegion === 'india' ? '🇮🇳 Indian' : '🌍 Global'} news feed.`, 'info');
+      await checkHealth();
+      await loadArticles();
+      if (allArticles.length === 0) {
+        await triggerRefresh();
+      }
+    });
+  }
+
   // Category filter pills
   document.querySelectorAll('.pill').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -42,19 +75,7 @@ function setupEventListeners() {
   // Refresh button
   const btnRefresh = document.getElementById('btn-refresh');
   btnRefresh.addEventListener('click', async () => {
-    btnRefresh.classList.add('loading');
-    showToast('Refreshing live news feeds...', 'info');
-    try {
-      const resp = await fetch(`${API_BASE}/news/refresh`, { method: 'POST' });
-      const data = await resp.json();
-      showToast(`Updated! ${data.new_articles_added || 0} new stories added.`, 'success');
-      await checkHealth();
-      await loadArticles();
-    } catch (err) {
-      showToast('Could not refresh live feeds.', 'error');
-    } finally {
-      btnRefresh.classList.remove('loading');
-    }
+    await triggerRefresh();
   });
 
   // Interactive Summarizer Form
@@ -98,6 +119,23 @@ function setupEventListeners() {
   });
 }
 
+async function triggerRefresh() {
+  const btnRefresh = document.getElementById('btn-refresh');
+  btnRefresh?.classList.add('loading');
+  showToast(`Refreshing ${currentRegion === 'india' ? '🇮🇳 Indian' : '🌍 Global'} live news feeds...`, 'info');
+  try {
+    const resp = await fetch(`${API_BASE}/news/refresh?region=${currentRegion}`, { method: 'POST' });
+    const data = await resp.json();
+    showToast(`Updated! ${data.new_articles_added || 0} new stories added.`, 'success');
+    await checkHealth();
+    await loadArticles();
+  } catch (err) {
+    showToast('Could not refresh live feeds.', 'error');
+  } finally {
+    btnRefresh?.classList.remove('loading');
+  }
+}
+
 async function checkHealth() {
   const statusIndicator = document.getElementById('system-status');
   const statusText = document.getElementById('status-text');
@@ -108,8 +146,9 @@ async function checkHealth() {
     if (resp.ok) {
       const data = await resp.json();
       statusIndicator.classList.add('online');
-      statusText.textContent = `Online • ${data.articles_in_db} Cached`;
-      statArticles.textContent = `${data.articles_in_db}`;
+      const regionCount = currentRegion === 'india' ? (data.indian_articles ?? 0) : (data.global_articles ?? 0);
+      statusText.textContent = `Online • ${regionCount} Cached`;
+      if (statArticles) statArticles.textContent = `${data.articles_in_db}`;
     } else {
       throw new Error('API not healthy');
     }
@@ -128,7 +167,8 @@ async function loadArticles() {
     </div>`;
 
   try {
-    const resp = await fetch(`${API_BASE}/news?limit=100`);
+    const regionQuery = currentRegion ? `&region=${currentRegion}` : '';
+    const resp = await fetch(`${API_BASE}/news?limit=100${regionQuery}`);
     if (!resp.ok) throw new Error('Failed to load articles');
     allArticles = await resp.json();
     filterAndRenderArticles();
@@ -190,13 +230,17 @@ function filterAndRenderArticles() {
 function renderArticleCard(article) {
   const catClass = `cat-${article.category.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
   const words = article.summary ? article.summary.split(/\s+/).length : article.word_count;
+  const dateStr = article.pub_date && article.pub_date !== 'Live' 
+    ? `<span class="date-tag" style="font-size: 0.72rem; color: var(--text-dim); margin-left: auto;">${escapeHtml(article.pub_date.substring(0, 22))}</span>`
+    : `<span class="date-tag" style="font-size: 0.72rem; color: var(--accent-green); margin-left: auto;">● Breaking</span>`;
 
   return `
     <article class="article-card" id="card-${article.id}">
       <div>
-        <div class="card-top">
+        <div class="card-top" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
           <span class="category-tag ${catClass}">${article.category}</span>
-          <span class="source-tag">${article.source || 'BBC News'}</span>
+          <span class="source-tag">${article.source || 'News Feed'}</span>
+          ${dateStr}
         </div>
         <h3 class="card-title" style="margin-top: 0.75rem;">${escapeHtml(article.title)}</h3>
       </div>

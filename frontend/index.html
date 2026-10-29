@@ -35,6 +35,16 @@
       </nav>
 
       <div class="nav-actions">
+        <!-- Region Switch Slider -->
+        <div class="region-switch-container" title="Switch between Global and Indian News">
+          <span class="region-text global active" id="label-global">Global</span>
+          <label class="toggle-slider">
+            <input type="checkbox" id="region-toggle" aria-label="Toggle Indian News">
+            <span class="slider-thumb"></span>
+          </label>
+          <span class="region-text india" id="label-india">🇮🇳 India</span>
+        </div>
+
         <div class="status-indicator" id="system-status" title="Backend Status">
           <span class="status-dot"></span>
           <span class="status-label" id="status-text">Connecting...</span>
@@ -107,11 +117,12 @@
       <!-- Category Filter Pills -->
       <div class="category-pills" id="category-pills">
         <button class="pill active" data-category="all">All Stories</button>
-        <button class="pill" data-category="World">World</button>
-        <button class="pill" data-category="Technology">Technology</button>
-        <button class="pill" data-category="Business">Business</button>
-        <button class="pill" data-category="Science">Science</button>
+        <button class="pill" data-category="National">National</button>
         <button class="pill" data-category="Top Stories">Top Stories</button>
+        <button class="pill" data-category="Business">Business</button>
+        <button class="pill" data-category="Technology">Technology</button>
+        <button class="pill" data-category="World">World</button>
+        <button class="pill" data-category="Science">Science</button>
       </div>
 
       <!-- Articles Grid -->

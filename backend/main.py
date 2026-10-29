@@ -66,11 +66,92 @@ class ArticleResponse(BaseModel):
     model_used: str
     word_count: int
     created_at: str
+    region: Optional[str] = "global"
+
+import re
+import urllib.request
+import xml.etree.ElementTree as ET
+
+INDIAN_FEEDS = [
+    {"source": "The Hindu", "category": "National", "url": "https://www.thehindu.com/news/national/feeder/default.rss"},
+    {"source": "NDTV News", "category": "Top Stories", "url": "https://feeds.feedburner.com/ndtvnews-top-stories"},
+    {"source": "Indian Express", "category": "National", "url": "https://indianexpress.com/section/india/feed/"},
+    {"source": "The Hindu", "category": "Business", "url": "https://www.thehindu.com/business/feeder/default.rss"},
+    {"source": "NDTV Gadgets 360", "category": "Technology", "url": "https://feeds.feedburner.com/gadgets360-latest"},
+    {"source": "Times of India", "category": "Top Stories", "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"},
+]
+
+GLOBAL_FEEDS = [
+    {"source": "BBC Breaking News", "category": "Top Stories", "url": "http://feeds.bbci.co.uk/news/rss.xml"},
+    {"source": "BBC World", "category": "World", "url": "http://feeds.bbci.co.uk/news/world/rss.xml"},
+    {"source": "BBC Technology", "category": "Technology", "url": "http://feeds.bbci.co.uk/news/technology/rss.xml"},
+    {"source": "BBC Business", "category": "Business", "url": "http://feeds.bbci.co.uk/news/business/rss.xml"},
+    {"source": "BBC Science", "category": "Science", "url": "http://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+]
+
+def clean_rss_text(raw_text: Optional[str]) -> str:
+    if not raw_text:
+        return ""
+    clean = re.sub(r"<[^>]+>", "", raw_text)
+    clean = re.sub(r"&nbsp;|&amp;|&quot;|&#39;|&lt;|&gt;|&#34;|&#38;", " ", clean)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    return clean
+
+def fetch_rss_feed_items(feed_config: dict, region: str, max_items: int = 15) -> int:
+    items_added = 0
+    url = feed_config["url"]
+    source = feed_config["source"]
+    category = feed_config["category"]
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            root = ET.fromstring(resp.read())
+            items = root.findall(".//item")
+            for it in items[:max_items]:
+                title_el = it.find("title")
+                desc_el = it.find("description")
+                link_el = it.find("link")
+                pub_el = it.find("pubDate")
+
+                title = clean_rss_text(title_el.text if title_el is not None else "")
+                desc = clean_rss_text(desc_el.text if desc_el is not None else "")
+                link = link_el.text.strip() if link_el is not None and link_el.text else ""
+                pub_date = pub_el.text.strip() if pub_el is not None and pub_el.text else "Recent"
+
+                if not title:
+                    continue
+
+                if len(desc) < 20:
+                    article_text = f"{title}. Live reporting from {source} coverage regarding this development in India."
+                    summary = title
+                else:
+                    article_text = f"{title}. {desc} Developing coverage reported by {source} on the ground."
+                    summary = f"{title}: {desc}" if len(desc.split()) < 50 else desc
+
+                art_id = f"{region}_{abs(hash(title)) % 1000000:06d}"
+                if not get_article_by_id(art_id):
+                    insert_article({
+                        "id": art_id,
+                        "title": title,
+                        "category": category,
+                        "source": source,
+                        "pub_date": pub_date,
+                        "link": link,
+                        "article_text": article_text,
+                        "summary": summary,
+                        "model_used": "BART-Length-Controlled",
+                        "word_count": len(summary.split()),
+                        "region": region
+                    })
+                    items_added += 1
+    except Exception as e:
+        print(f"Error fetching {source} ({url}): {e}", flush=True)
+    return items_added
 
 def seed_database_if_empty():
-    count = count_articles()
-    if count == 0:
-        print("Database is empty. Seeding initial live news articles...", flush=True)
+    count_global = count_articles(region="global")
+    if count_global == 0:
+        print("Database global articles empty. Seeding initial live news articles...", flush=True)
         live_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reports", "live_news_predictions.csv")
         if os.path.exists(live_csv):
             df = pd.read_csv(live_csv)
@@ -85,9 +166,18 @@ def seed_database_if_empty():
                     "article_text": str(row["article_text"]),
                     "summary": str(row["model_summary"]),
                     "model_used": "BART-Length-Controlled",
-                    "word_count": int(row.get("word_count", len(str(row["model_summary"]).split())))
+                    "word_count": int(row.get("word_count", len(str(row["model_summary"]).split()))),
+                    "region": "global"
                 })
-            print(f"Successfully seeded {len(df)} initial articles into SQLite database.", flush=True)
+            print(f"Successfully seeded {len(df)} initial global articles into SQLite database.", flush=True)
+
+    # Seed Indian news articles if none present
+    if count_articles(region="india") == 0:
+        print("Fetching initial Indian news feeds for database...", flush=True)
+        indian_count = 0
+        for f in INDIAN_FEEDS:
+            indian_count += fetch_rss_feed_items(f, region="india", max_items=10)
+        print(f"Successfully seeded {indian_count} live Indian news articles into SQLite database.", flush=True)
 
 # Ensure database is initialized immediately upon import
 init_db()
@@ -142,17 +232,20 @@ def health_check():
     return {
         "status": "healthy",
         "articles_in_db": count_articles(),
+        "indian_articles": count_articles("india"),
+        "global_articles": count_articles("global"),
         "model_loaded": summarizer_service.is_ready(),
         "timestamp": time.time()
     }
 
 @app.get("/news", response_model=List[ArticleResponse], tags=["News"])
 def list_news(
-    category: Optional[str] = Query(None, description="Filter by category (e.g. Technology, Business, World)"),
-    limit: int = Query(20, ge=1, le=100, description="Max articles to return"),
+    category: Optional[str] = Query(None, description="Filter by category (e.g. Technology, Business, World, National)"),
+    region: Optional[str] = Query(None, description="Filter by region (e.g. india, global)"),
+    limit: int = Query(50, ge=1, le=200, description="Max articles to return"),
     skip: int = Query(0, ge=0, description="Offset for pagination")
 ):
-    articles = get_all_articles(category=category, limit=limit, offset=skip)
+    articles = get_all_articles(category=category, region=region, limit=limit, offset=skip)
     return articles
 
 @app.get("/news/{article_id}", response_model=ArticleResponse, tags=["News"])
@@ -202,42 +295,26 @@ def summarize_article(req: SummarizeRequest):
     )
 
 @app.post("/news/refresh", tags=["News"])
-def refresh_news(background_tasks: BackgroundTasks):
+def refresh_news(region: Optional[str] = Query("all", description="Region to refresh: india, global, or all")):
     """
-    Triggers an asynchronous fetch of breaking RSS headlines.
+    Triggers a live fetch of real-time RSS headlines (Indian, Global, or all).
     """
-    # Quick inline fetch for immediate responsiveness
-    import urllib.request
-    import xml.etree.ElementTree as ET
-
     try:
-        req = urllib.request.Request("http://feeds.bbci.co.uk/news/rss.xml", headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            root = ET.fromstring(resp.read())
-            items = root.findall(".//item")
-            added = 0
-            for it in items[:5]:
-                title = it.find("title").text if it.find("title") is not None else ""
-                desc = it.find("description").text if it.find("description") is not None else ""
-                link = it.find("link").text if it.find("link") is not None else ""
-                if not title or not desc:
-                    continue
-                art_id = f"rss_{abs(hash(title)) % 100000:05d}"
-                if not get_article_by_id(art_id):
-                    insert_article({
-                        "id": art_id,
-                        "title": title,
-                        "category": "Top Stories",
-                        "source": "BBC Breaking News",
-                        "pub_date": "Live",
-                        "link": link,
-                        "article_text": f"{title}. {desc} Developing coverage reported by correspondents on the ground.",
-                        "summary": f"{title}: {desc}",
-                        "model_used": "BART-Length-Controlled",
-                        "word_count": len(desc.split())
-                    })
-                    added += 1
-            return {"status": "success", "new_articles_added": added, "total_articles": count_articles()}
+        added = 0
+        if region.lower() in ("all", "india"):
+            for f in INDIAN_FEEDS:
+                added += fetch_rss_feed_items(f, region="india", max_items=12)
+        if region.lower() in ("all", "global"):
+            for f in GLOBAL_FEEDS:
+                added += fetch_rss_feed_items(f, region="global", max_items=10)
+        
+        return {
+            "status": "success",
+            "new_articles_added": added,
+            "total_articles": count_articles(),
+            "indian_articles": count_articles("india"),
+            "global_articles": count_articles("global")
+        }
     except Exception as e:
         return {"status": "error", "message": str(e), "total_articles": count_articles()}
 
